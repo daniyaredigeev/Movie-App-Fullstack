@@ -1,122 +1,97 @@
-// src/app/register/page.tsx
-"use client";
-
-
-import { useState } from "react";
-import { useRouter } from "next/navigation";
-import Link from "next/link";
-import { apiRegister } from "@/lib/api";
-import { saveAccessToken } from "@/lib/auth";
-
+'use client';
+import { useState, useEffect } from 'react';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { apiRegister, apiGetProfile } from '@/lib/api';
+import { saveUserInfo } from '@/lib/auth';
+import { useAuth, notifyAuthChanged } from '@/contexts/AuthContext';
 
 export default function RegisterPage() {
- const router = useRouter();
- const [name, setName] = useState("");
- const [email, setEmail] = useState("");
- const [password, setPassword] = useState("");
- const [error, setError] = useState("");
- const [loading, setLoading] = useState(false);
+  const router = useRouter();
+  const { user, loading } = useAuth();
+  const [form, setForm] = useState({ name: '', email: '', password: '' });
+  const [error, setError] = useState('');
+  const [submitting, setSubmitting] = useState(false);
 
+  // Guard: already logged in → redirect away
+  useEffect(() => {
+    if (!loading && user) {
+      router.replace('/');
+    }
+  }, [user, loading, router]);
 
- async function handleSubmit(e: React.FormEvent) {
-   e.preventDefault();
-   setLoading(true);
-   setError("");
+  const handle = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError('');
+    setSubmitting(true);
+    try {
+      await apiRegister(form.email, form.password, form.name);
+      const profile = await apiGetProfile();
+      saveUserInfo({ id: profile.id, name: profile.name, email: profile.email, role: profile.role });
+      notifyAuthChanged();
+      router.replace('/');
+    } catch (err: any) {
+      setError(err.message || 'Registration failed');
+    } finally {
+      setSubmitting(false);
+    }
+  };
 
+  if (loading) return (
+    <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: 'calc(100vh - 60px)' }}>
+      <div className="spinner" />
+    </div>
+  );
 
-   try {
-     const { accessToken } = await apiRegister(email, password, name);
-     saveAccessToken(accessToken);
-     router.push("/");
-     router.refresh();
-   } catch (err: unknown) {
-     setError(err instanceof Error ? err.message : "Ошибка регистрации");
-   } finally {
-     setLoading(false);
-   }
- }
+  if (user) return null;
 
+  return (
+    <div style={{
+      minHeight: 'calc(100vh - 60px)', display: 'flex',
+      alignItems: 'center', justifyContent: 'center', padding: 24,
+    }}>
+      <div className="fade-up card" style={{ width: '100%', maxWidth: 400 }}>
+        <h1 style={{ fontFamily: 'Bebas Neue, cursive', fontSize: 32, letterSpacing: 2, marginBottom: 4 }}>
+          Create <span style={{ color: 'var(--accent)' }}>Account</span>
+        </h1>
+        <p style={{ color: 'var(--text-muted)', marginBottom: 28, fontSize: 14 }}>
+          Join CineVault today
+        </p>
 
- return (
-   <div className="min-h-[calc(100vh-60px)] flex items-center justify-center px-4">
-     <div className="w-full max-w-md">
-       <div className="bg-gray-900 border border-gray-800 rounded-2xl p-8">
-         <h1 className="text-2xl font-bold text-white mb-6">
-           Создать аккаунт
-         </h1>
+        <form onSubmit={handle} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+          {[
+            { key: 'name',     label: 'Name',     type: 'text',     placeholder: 'John Doe' },
+            { key: 'email',    label: 'Email',    type: 'email',    placeholder: 'you@example.com' },
+            { key: 'password', label: 'Password', type: 'password', placeholder: '••••••••' },
+          ].map(f => (
+            <div key={f.key}>
+              <label style={{ fontSize: 12, color: 'var(--text-muted)', display: 'block', marginBottom: 6 }}>{f.label}</label>
+              <input
+                type={f.type} required placeholder={f.placeholder}
+                value={(form as any)[f.key]}
+                onChange={e => setForm(p => ({ ...p, [f.key]: e.target.value }))}
+              />
+            </div>
+          ))}
 
+          {error && (
+            <div style={{
+              background: 'rgba(239,68,68,0.1)', border: '1px solid rgba(239,68,68,0.3)',
+              borderRadius: 8, padding: '10px 14px', color: '#ef4444', fontSize: 13,
+            }}>{error}</div>
+          )}
 
-         <form onSubmit={handleSubmit} className="space-y-4">
-           <div>
-             <label className="text-gray-400 text-sm block mb-1">Имя</label>
-             <input
-               type="text"
-               value={name}
-               onChange={(e) => setName(e.target.value)}
-               required
-               minLength={2}
-               className="w-full bg-gray-800 text-white rounded-lg px-4 py-3 border border-gray-700 focus:outline-none focus:border-blue-500 transition-colors"
-             />
-           </div>
+          <button className="btn btn-primary" type="submit" disabled={submitting}
+            style={{ width: '100%', marginTop: 4, padding: '12px' }}>
+            {submitting ? 'Creating account…' : 'Create Account'}
+          </button>
+        </form>
 
-
-           <div>
-             <label className="text-gray-400 text-sm block mb-1">Email</label>
-             <input
-               type="email"
-               value={email}
-               onChange={(e) => setEmail(e.target.value)}
-               required
-               autoComplete="email"
-               className="w-full bg-gray-800 text-white rounded-lg px-4 py-3 border border-gray-700 focus:outline-none focus:border-blue-500 transition-colors"
-             />
-           </div>
-
-
-           <div>
-             <label className="text-gray-400 text-sm block mb-1">Пароль</label>
-             <input
-               type="password"
-               value={password}
-               onChange={(e) => setPassword(e.target.value)}
-               required
-               minLength={6}
-               className="w-full bg-gray-800 text-white rounded-lg px-4 py-3 border border-gray-700 focus:outline-none focus:border-blue-500 transition-colors"
-             />
-             <p className="text-gray-600 text-xs mt-1">Минимум 6 символов</p>
-           </div>
-
-
-           {error && (
-             <p className="text-red-400 text-sm bg-red-950 border border-red-900 rounded-lg px-3 py-2">
-               {error}
-             </p>
-           )}
-
-
-           <button
-             type="submit"
-             disabled={loading}
-             className="w-full bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white py-3 rounded-lg font-semibold transition-colors mt-2"
-           >
-             {loading ? "Создание..." : "Зарегистрироваться"}
-           </button>
-         </form>
-
-
-         <p className="text-gray-500 text-sm text-center mt-5">
-           Уже есть аккаунт?{" "}
-           <Link
-             href="/login"
-             className="text-blue-400 hover:text-blue-300 transition-colors"
-           >
-             Войти
-           </Link>
-         </p>
-       </div>
-     </div>
-   </div>
- );
+        <p style={{ textAlign: 'center', marginTop: 20, fontSize: 14, color: 'var(--text-muted)' }}>
+          Have an account?{' '}
+          <Link href="/login" style={{ color: 'var(--accent)', textDecoration: 'none' }}>Sign In</Link>
+        </p>
+      </div>
+    </div>
+  );
 }
-
-

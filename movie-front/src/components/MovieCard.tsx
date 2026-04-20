@@ -1,79 +1,149 @@
-// src/components/MovieCard.tsx
-import Link from "next/link";
-import type { Movie } from "@/types";
+'use client';
+import Link from 'next/link';
+import type { Movie } from '@/types';
 
-
-// Русские названия жанров
-const GENRE_LABELS: Record<string, string> = {
- ACTION: "Боевик",
- COMEDY: "Комедия",
- DRAMA: "Драма",
- HORROR: "Ужасы",
- SCI_FI: "Фантастика",
-};
-
-
-// Цвет бейджа для каждого жанра
 const GENRE_COLORS: Record<string, string> = {
- ACTION: "bg-red-900 text-red-300",
- COMEDY: "bg-yellow-900 text-yellow-300",
- DRAMA: "bg-purple-900 text-purple-300",
- HORROR: "bg-gray-800 text-gray-300",
- SCI_FI: "bg-blue-900 text-blue-300",
+  ACTION: 'badge-action', COMEDY: 'badge-comedy', DRAMA: 'badge-drama',
+  HORROR: 'badge-horror', SCI_FI: 'badge-sci_fi',
 };
 
+// Unique gradient per genre for the placeholder
+const GENRE_GRADIENTS: Record<string, string> = {
+  ACTION:  'linear-gradient(135deg, #1a0000 0%, #3d0000 50%, #1a0505 100%)',
+  COMEDY:  'linear-gradient(135deg, #1a1500 0%, #3d3000 50%, #1a1a05 100%)',
+  DRAMA:   'linear-gradient(135deg, #050010 0%, #100030 50%, #050015 100%)',
+  HORROR:  'linear-gradient(135deg, #0a0010 0%, #1a0035 50%, #050010 100%)',
+  SCI_FI:  'linear-gradient(135deg, #00101a 0%, #002535 50%, #00101a 100%)',
+};
 
-export default function MovieCard({ movie }: { movie: Movie }) {
- return (
-   <Link href={`/movies/${movie.id}`} className="block group">
-     <div className="bg-gray-900 border border-gray-800 rounded-xl p-5 h-full hover:border-gray-600 transition-all duration-200 hover:-translate-y-1">
-       {/* Заголовок + год */}
-       <div className="flex justify-between items-start gap-2 mb-3">
-         <h3 className="text-white font-semibold text-base leading-tight group-hover:text-blue-400 transition-colors">
-           {movie.title}
-         </h3>
-         <span className="text-gray-500 text-sm whitespace-nowrap">
-           {movie.year}
-         </span>
-       </div>
+const GENRE_ICONS: Record<string, string> = {
+  ACTION: '💥', COMEDY: '😂', DRAMA: '🎭', HORROR: '👻', SCI_FI: '🚀',
+};
 
-
-       {/* Жанр */}
-       <span
-         className={`inline-block text-xs px-2 py-1 rounded-md font-medium mb-3 ${
-           GENRE_COLORS[movie.genre] || "bg-gray-800 text-gray-300"
-         }`}
-       >
-         {GENRE_LABELS[movie.genre] || movie.genre}
-       </span>
-
-
-       {/* Описание */}
-       {movie.description && (
-         <p className="text-gray-400 text-sm leading-relaxed line-clamp-3">
-           {movie.description}
-         </p>
-       )}
-
-
-       {/* Счётчик отзывов */}
-       {movie._count && (
-         <p className="text-gray-600 text-xs mt-3">
-           {movie._count.reviews} {getReviewWord(movie._count.reviews)}
-         </p>
-       )}
-     </div>
-   </Link>
- );
+function Placeholder({ genre, title }: { genre: string; title: string }) {
+  const initials = title.split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase();
+  return (
+    <div style={{
+      position: 'absolute', inset: 0,
+      background: GENRE_GRADIENTS[genre] || 'linear-gradient(135deg, #141414, #1f1f1f)',
+      display: 'flex', flexDirection: 'column',
+      alignItems: 'center', justifyContent: 'center', gap: 8,
+    }}>
+      {/* Decorative circles */}
+      <div style={{
+        position: 'absolute', width: 100, height: 100, borderRadius: '50%',
+        background: 'rgba(255,255,255,0.03)', top: -20, right: -20,
+      }} />
+      <div style={{
+        position: 'absolute', width: 70, height: 70, borderRadius: '50%',
+        background: 'rgba(255,255,255,0.02)', bottom: 30, left: -15,
+      }} />
+      <span style={{ fontSize: 36, lineHeight: 1 }}>{GENRE_ICONS[genre] || '🎬'}</span>
+      <span style={{
+        fontFamily: 'Bebas Neue, cursive', fontSize: 22, letterSpacing: 2,
+        color: 'rgba(255,255,255,0.5)', textAlign: 'center', padding: '0 8px',
+        overflow: 'hidden', display: '-webkit-box',
+        WebkitLineClamp: 2, WebkitBoxOrient: 'vertical',
+      }}>{initials}</span>
+    </div>
+  );
 }
 
+interface Props { movie: Movie; onDelete?: (id: string) => void; isAdmin?: boolean; }
 
-// Правильное склонение слова "отзыв"
-function getReviewWord(n: number): string {
- const abs = Math.abs(n) % 100;
- const last = abs % 10;
- if (abs >= 11 && abs <= 19) return "отзывов";
- if (last === 1) return "отзыв";
- if (last >= 2 && last <= 4) return "отзыва";
- return "отзывов";
+export function MovieCard({ movie, onDelete, isAdmin }: Props) {
+  return (
+    <div
+      style={{
+        background: 'var(--bg-card)', borderRadius: 12, overflow: 'hidden',
+        border: '1px solid var(--border)', transition: 'transform 0.2s, box-shadow 0.2s, border-color 0.2s',
+        cursor: 'pointer', position: 'relative',
+      }}
+      onMouseEnter={e => {
+        const el = e.currentTarget as HTMLDivElement;
+        el.style.transform = 'translateY(-4px)';
+        el.style.boxShadow = 'var(--shadow-lg)';
+        el.style.borderColor = 'var(--border-hover)';
+      }}
+      onMouseLeave={e => {
+        const el = e.currentTarget as HTMLDivElement;
+        el.style.transform = '';
+        el.style.boxShadow = '';
+        el.style.borderColor = 'var(--border)';
+      }}
+    >
+      <Link href={`/movies/${movie.id}`} style={{ textDecoration: 'none', display: 'block' }}>
+        {/* Poster area */}
+        <div style={{ position: 'relative', paddingTop: '148%', background: 'var(--bg-elevated)' }}>
+          {movie.posterUrl ? (
+            <img
+              src={movie.posterUrl}
+              alt={movie.title}
+              style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }}
+              onError={e => {
+                const img = e.target as HTMLImageElement;
+                img.style.display = 'none';
+                // Show placeholder sibling
+                const ph = img.nextElementSibling as HTMLElement;
+                if (ph) ph.style.display = 'flex';
+              }}
+            />
+          ) : null}
+
+          {/* Placeholder — always rendered, hidden if poster loaded */}
+          <div style={{ display: movie.posterUrl ? 'none' : 'flex', position: 'absolute', inset: 0 }}>
+            <Placeholder genre={movie.genre} title={movie.title} />
+          </div>
+
+          {/* Bottom gradient overlay */}
+          <div style={{
+            position: 'absolute', inset: 0,
+            background: 'linear-gradient(to top, rgba(0,0,0,0.9) 0%, transparent 55%)',
+            pointerEvents: 'none',
+          }} />
+
+          {/* Genre badge */}
+          <div style={{ position: 'absolute', bottom: 10, left: 10, right: 10 }}>
+            <span className={`badge ${GENRE_COLORS[movie.genre] || 'badge-action'}`} style={{ fontSize: 11 }}>
+              {GENRE_ICONS[movie.genre]} {movie.genre.replace('_', ' ')}
+            </span>
+          </div>
+        </div>
+
+        {/* Info */}
+        <div style={{ padding: '12px 14px' }}>
+          <h3 style={{
+            fontFamily: 'Bebas Neue, cursive', fontSize: 17, letterSpacing: 0.5,
+            color: 'var(--text)', marginBottom: 4, lineHeight: 1.2,
+            overflow: 'hidden', display: '-webkit-box',
+            WebkitLineClamp: 2, WebkitBoxOrient: 'vertical',
+          }}>
+            {movie.title}
+          </h3>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+            <span style={{ color: 'var(--text-muted)', fontSize: 13 }}>{movie.year}</span>
+            {(movie._count?.reviews ?? 0) > 0 && (
+              <span style={{ color: 'var(--text-dim)', fontSize: 12 }}>
+                ⭐ {movie._count!.reviews}
+              </span>
+            )}
+          </div>
+        </div>
+      </Link>
+
+      {/* Admin delete button */}
+      {isAdmin && onDelete && (
+        <button
+          onClick={e => { e.preventDefault(); e.stopPropagation(); onDelete(movie.id); }}
+          style={{
+            position: 'absolute', top: 8, right: 8,
+            background: 'rgba(0,0,0,0.75)', border: '1px solid rgba(239,68,68,0.5)',
+            borderRadius: 6, padding: '3px 8px', color: '#ef4444',
+            cursor: 'pointer', fontSize: 12, lineHeight: 1,
+            backdropFilter: 'blur(4px)',
+          }}
+        >✕</button>
+      )}
+    </div>
+  );
 }

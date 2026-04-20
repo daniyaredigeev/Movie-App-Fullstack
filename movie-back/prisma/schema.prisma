@@ -17,6 +17,7 @@ datasource db {
 enum Role {
  USER
  ADMIN
+ SUPER_ADMIN
 }
 
 model User {
@@ -63,6 +64,7 @@ model Movie {
   description String?
   year        Int
   genre       Genre
+  posterUrl   String?
   createdAt   DateTime @default(now())  // Исправлено с creatorAt на createdAt, нужно также изменить в src/movies/movies.service.ts: orderBy: { createdAt: 'desc' }
   reviews     Review[]  // Связь с моделью Review, один фильм может иметь
 }

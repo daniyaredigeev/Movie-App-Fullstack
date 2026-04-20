@@ -1,70 +1,64 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable, NotFoundException, ForbiddenException } from '@nestjs/common';
 import { CreateUserDto } from './dto/create-user.dto';
-/* import { UpdateUserDto } from './dto/update-user.dto'; //не делаем пока что, так как не реализовали логику обновления юзера, но в будущем может понадобиться */
 import { PrismaService } from 'src/prisma/prisma.service';
+import { Role } from 'src/auth/enums/role.enum';
 
 @Injectable()
 export class UsersService {
-  constructor(private readonly prismaService: PrismaService) {} //экземпляр класса PrismaService, который будет использоваться для взаимодействия с базой данных
+  constructor(private readonly prisma: PrismaService) {}
 
   async create(dto: CreateUserDto) {
-    return this.prismaService.user.create({
-      data: dto,
-    });
+    return await this.prisma.user.create({ data: dto });
   }
 
   async findAll() {
-   return this.prismaService.user.findMany();
+    return await this.prisma.user.findMany({
+      select: {
+        id: true, email: true, name: true, role: true,
+        createdAt: true, updatedAt: true,
+        _count: { select: { reviews: true } },
+      },
+      orderBy: { createdAt: 'desc' },
+    });
   }
 
   async findOne(id: string) {
-    return this.prismaService.user.findUnique({
+    return await this.prisma.user.findUnique({ where: { id } });
+  }
+
+  async updateRole(id: string, role: Role) {
+    const user = await this.prisma.user.findUnique({ where: { id } });
+    if (!user) throw new NotFoundException('User not found');
+    // SUPER_ADMIN role can never be assigned via API — must be done in DB directly
+    if (role === Role.SUPER_ADMIN) {
+      throw new ForbiddenException('SUPER_ADMIN role cannot be assigned via API');
+    }
+    return await this.prisma.user.update({
       where: { id },
+      data: { role },
+      select: { id: true, name: true, email: true, role: true, createdAt: true },
     });
   }
 
- /*  async update(id: string, updateUserDto: UpdateUserDto) {
-    return this.prismaService.user.update({
-      where: { id },
-      data: updateUserDto,
-    });
-  }
- */
   async remove(id: string) {
-    return this.prismaService.user.delete({
-      where: { id },
-    });
+    return await this.prisma.user.delete({ where: { id } });
   }
 
-async getProfile(id: string) {
-   const user = await this.prismaService.user.findUnique({
-     where: { id },
-     select: {
-       id: true,
-       email: true,
-       name: true,
-       role: true,
-       createdAt: true,
-       reviews: {
-         select: {
-           id: true,
-           rating: true,
-           comment: true,
-           movie: {
-             select: { id: true, title: true },
-           },
-           createdAt: true,
-         },
-         orderBy: { createdAt: 'desc' },
-       },
-     },
-   });
-
-
-   if (!user) throw new NotFoundException('Пользователь не найден');
-   return user;
- }
-
-
-
+  async getProfile(id: string) {
+    const user = await this.prisma.user.findUnique({
+      where: { id },
+      select: {
+        id: true, email: true, name: true, role: true, createdAt: true,
+        reviews: {
+          select: {
+            id: true, rating: true, comment: true, createdAt: true,
+            movie: { select: { id: true, title: true } },
+          },
+          orderBy: { createdAt: 'desc' },
+        },
+      },
+    });
+    if (!user) throw new NotFoundException('Пользователь не найден');
+    return user;
+  }
 }
