@@ -13,6 +13,7 @@ import { LoginRequest } from './dto/login.dto';
 import type { Request, Response } from 'express';
 import { isDev } from 'src/utils/is-dev-utils';
 import { JwtPayload } from './interfaces/jwt.interface';
+import { NotificationsService } from 'src/notifications/notifications.service'; // 👈 добавили
 
 @Injectable()
 export class AuthService {
@@ -24,6 +25,7 @@ export class AuthService {
     private readonly prisma: PrismaService,
     private readonly configService: ConfigService,
     private readonly jwtService: JwtService,
+    private readonly notifications: NotificationsService, // 👈 добавили
   ) {
     this.JWT_ACCESS_TOKEN_TTL = this.configService.getOrThrow<string>(
       'JWT_ACCESS_TOKEN_TTL',
@@ -51,6 +53,7 @@ export class AuthService {
         password: await hash(password),
       },
     });
+    this.notifications.sendWelcomeEmail({ email, name }); // 👈 отправляем уведомление о регистрации
     return this.auth(res, user.id);
   }
 
